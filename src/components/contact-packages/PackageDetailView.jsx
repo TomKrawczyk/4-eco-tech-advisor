@@ -297,6 +297,24 @@ export default function PackageDetailView({ pkg, currentUser, onBack, onPackageU
     },
   });
 
+  // Przywrócenie wygasłego kontaktu do aktywnej listy — czyści status wygaśnięcia
+  // i datę kontaktu, dzięki czemu reguły ukrywania przestają go dotyczyć.
+  const restoreExpiredMutation = useMutation({
+    mutationFn: (leadIds) =>
+      base44.entities.ContactLead.bulkUpdate(leadIds.map(id => {
+        const lead = leads.find(l => l.id === id);
+        return {
+          id,
+          status: lead?.assigned_user_email ? "assigned" : "unassigned",
+          contacted_at: null,
+        };
+      })),
+    onSuccess: async () => {
+      setSelected(new Set());
+      await qc.refetchQueries({ queryKey: ["leads", pkg.id] });
+    },
+  });
+
   const updateLeadStatusMutation = useMutation({
     mutationFn: ({ id, status, notes }) =>
       base44.entities.ContactLead.update(id, {
@@ -963,6 +981,17 @@ export default function PackageDetailView({ pkg, currentUser, onBack, onPackageU
                   Ukryj / archiwizuj
                 </Button>
               </>
+            ) : archiveTab === "expired" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => restoreExpiredMutation.mutate(Array.from(selected))}
+                disabled={restoreExpiredMutation.isPending}
+                className="gap-1 text-green-700 border-green-200 hover:bg-green-50"
+              >
+                <ArchiveRestore className="w-4 h-4" />
+                {restoreExpiredMutation.isPending ? "Przywracanie…" : "Przywróć do aktywnych"}
+              </Button>
             ) : (
               <Button
                 size="sm"
