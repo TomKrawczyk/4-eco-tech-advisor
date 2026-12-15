@@ -29,6 +29,11 @@ function parseMeetingDate(str) {
   return null;
 }
 
+// Wynik sprawdzenia trzymamy w sesji, żeby baner nie pobierał za każdym razem
+// ciężkich danych (przypisania spotkań + cache spotkań) przy każdej zmianie strony.
+const CACHE_PREFIX = "missing_reports_banner_v1";
+const CACHE_TTL = 5 * 60 * 1000;
+
 export default function MissingReportsBanner({ currentUser }) {
   const [missingMeetings, setMissingMeetings] = useState([]);
   const [dismissed, setDismissed] = useState(false);
@@ -39,6 +44,19 @@ export default function MissingReportsBanner({ currentUser }) {
 
     const check = async () => {
       const today = startOfDay(new Date());
+
+      const storageKey = `${CACHE_PREFIX}_${currentUser.email}`;
+      try {
+        const raw = sessionStorage.getItem(storageKey);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (Date.now() - cached.ts < CACHE_TTL) {
+            setIsBlocked(cached.isBlocked);
+            setMissingMeetings(new Array(cached.missingCount).fill(null));
+            return;
+          }
+        }
+      } catch (_) {}
 
       const [assignments, reports, visitReports, allowedUsers, calendarEvents, cacheRows] = await Promise.all([
         base44.entities.MeetingAssignment.filter({ assigned_user_email: currentUser.email }),
@@ -112,6 +130,14 @@ export default function MissingReportsBanner({ currentUser }) {
       });
 
       setMissingMeetings(missing);
+
+      try {
+        sessionStorage.setItem(`${CACHE_PREFIX}_${currentUser.email}`, JSON.stringify({
+          ts: Date.now(),
+          isBlocked: ua?.data?.is_blocked || ua?.is_blocked || false,
+          missingCount: missing.length,
+        }));
+      } catch (_) {}
     };
 
     const handleAccessRefresh = () => {

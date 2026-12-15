@@ -59,7 +59,9 @@ export default function MeetingCard({ meeting, assignment, salespeople, assignme
     return assignmentCountsForDate[userEmail] || 0;
   };
 
-  const meetingKey = `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
+  // Klucz oryginalny z arkusza — meeting_calendar może być nadpisany datą
+  // z kalendarza (przeniesione spotkanie), co psuło powiązanie z przypisaniem.
+  const meetingKey = meeting.meeting_key || `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
 
   const buildAssignmentPayload = ({ userEmail = "", userName = "" } = {}) => ({
     meeting_key: meetingKey,
@@ -152,7 +154,7 @@ export default function MeetingCard({ meeting, assignment, salespeople, assignme
 
   const assignGroupMutation = useMutation({
     mutationFn: async ({ groupId, groupName }) => {
-      const key = `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
+      const key = meetingKey;
       if (assignment) {
         await base44.entities.MeetingAssignment.update(assignment.id, {
           assigned_group_id: groupId,

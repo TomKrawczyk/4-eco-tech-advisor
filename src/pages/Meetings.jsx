@@ -262,7 +262,7 @@ function Meetings() {
     }
     setDetailsLoading(true);
     try {
-      const key = `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
+      const key = meeting.meeting_key || `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
       const res = await base44.functions.invoke("getMeetingDetails", { meeting_key: key });
       const full = res.data?.meeting || {};
       setSelectedDetails({
@@ -302,9 +302,10 @@ function Meetings() {
     queryKey: ["meetingAssignments"],
     queryFn: () => base44.entities.MeetingAssignment.list(),
     enabled: accessChecked,
-    // Doradca: realtime (natychmiast) + odświeżanie co 8 s jako backup,
-    // żeby przypisane spotkania pojawiały się dynamicznie bez ręcznego reloadu.
-    refetchInterval: !isLeaderOrAdmin ? 8000 : false,
+    // Doradca: odświeżanie co minutę jako backup, żeby przypisane spotkania
+    // pojawiały się bez ręcznego reloadu (wcześniej co 8 s — zbyt obciążające).
+    staleTime: 60 * 1000,
+    refetchInterval: !isLeaderOrAdmin ? 60 * 1000 : false,
     refetchOnWindowFocus: true,
   });
 
@@ -336,8 +337,8 @@ function Meetings() {
     queryKey: ["calendarEventsForMeetings"],
     queryFn: () => base44.entities.CalendarEvent.list("-updated_date", 2000),
     enabled: accessChecked,
-    staleTime: 30 * 1000,
-    refetchInterval: 30 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
   });
   const calendarEventByMaId = useMemo(() => {
     const map = {};
@@ -369,8 +370,9 @@ function Meetings() {
       return rows[0] || null;
     },
     enabled: accessChecked,
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    // Cache i tak odświeża workflow co 3 h — nie ma sensu dociągać ~0,5 MB co minutę.
+    staleTime: 2 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   const handleRefreshNow = async () => {
@@ -841,7 +843,7 @@ function Meetings() {
                     </Badge>
                     {(() => {
                       const unassigned = dates.reduce((acc, d) => acc + d.meetings.filter(m => {
-                        const key = `${m.sheet}__${m.client_name}__${m.meeting_calendar}`;
+                        const key = m.meeting_key || `${m.sheet}__${m.client_name}__${m.meeting_calendar}`;
                         const assignment = meetingAssignmentsByKey[key];
                         return !assignment?.assigned_user_email;
                       }).length, 0);
@@ -897,7 +899,7 @@ function Meetings() {
                             </div>
                             <div className="space-y-2">
                               {meetings.map((meeting, i) => {
-                                const key = `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
+                                const key = meeting.meeting_key || `${meeting.sheet}__${meeting.client_name}__${meeting.meeting_calendar}`;
                                 const assignment = meetingAssignmentsByKey[key];
                                 return (
                                   <div key={i} className="flex gap-2 items-start">
