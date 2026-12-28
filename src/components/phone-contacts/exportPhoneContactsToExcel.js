@@ -30,8 +30,20 @@ function addSheet(wb, rows, name) {
  * reportByKey: mapa contact_key → najnowszy raport (PhoneContactReport).
  */
 export default function exportPhoneContactsToExcel(contacts, { reportByKey = {}, sheetLabel = "wszystkie arkusze", advisorLabel = "wszyscy doradcy", scopeLabel = "wszystkie" } = {}) {
+  // Zbierz wszystkie pytania z wywiadu (interview_data) w kolejności wystąpienia,
+  // żeby każda odpowiedź trafiła do osobnej kolumny.
+  const interviewKeys = [];
+  contacts.forEach((c) => {
+    Object.keys(c.interview_data || {}).forEach((key) => {
+      if (!interviewKeys.includes(key)) interviewKeys.push(key);
+    });
+  });
+
   const rows = contacts.map((c) => {
     const report = reportByKey[c.contact_key];
+    const interview = c.interview_data || {};
+    const interviewColumns = {};
+    interviewKeys.forEach((key) => { interviewColumns[key] = interview[key] || ""; });
     return {
       "Arkusz": c.sheet || "",
       "Klient": c.client_name || "",
@@ -43,6 +55,9 @@ export default function exportPhoneContactsToExcel(contacts, { reportByKey = {},
       "E-mail doradcy": c.assigned_user_email || "",
       "Grupa": c.assigned_group_name || "",
       "Status": c.status || "",
+      "Agent": c.agent || "",
+      "Komentarz": c.comments || "",
+      ...interviewColumns,
       "Raport": report ? (RESULT_LABELS[report.result] || report.result || "") : "Brak raportu",
       "Data raportu": report?.contact_date || "",
       "Opis raportu": report?.description || "",
