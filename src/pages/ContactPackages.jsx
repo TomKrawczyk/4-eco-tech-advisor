@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ShieldAlert, Package, Plus, Users, Upload, ChevronRight, Search, X, Pencil, Trash2, GitMerge, ArrowLeft, FileDown } from "lucide-react";
 import AdvisorPackageCard from "@/components/contact-packages/AdvisorPackageCard";
 import exportPackagesReport from "@/components/contact-packages/exportPackagesReport";
-import exportGroupPackagesToExcel from "@/components/contact-packages/exportGroupPackagesToExcel";
+import GroupPackagesExportPanel from "@/components/contact-packages/GroupPackagesExportPanel";
 import { fetchAllEntityRecords } from "@/lib/fetchAllEntityRecords";
 import PackageImportModal from "@/components/contact-packages/PackageImportModal";
 import MergePackagesModal from "@/components/contact-packages/MergePackagesModal";
@@ -93,9 +93,8 @@ export default function ContactPackages() {
     }
   };
 
-  // Eksport wszystkich paczek wybranej grupy (podsumowanie + kontakty z handlowcami)
-  const [exportGroupId, setExportGroupId] = useState("");
-  const [exportingGroup, setExportingGroup] = useState(false);
+  // Eksport paczek wg grup (osobny plik Excel dla każdej grupy)
+  const [showGroupExport, setShowGroupExport] = useState(false);
 
   // Rola dostępu
   const isLeader = currentUser?.role === "group_leader" || currentUser?.role === "team_leader" || currentUser?.role === "admin" || currentUser?.role === "structure_director";
@@ -192,26 +191,6 @@ export default function ContactPackages() {
     });
     return stats;
   }, [packages, packageLeads]);
-
-  const handleExportGroup = () => {
-    const group = allGroups.find(g => g.id === exportGroupId);
-    if (!group) return;
-    const groupPackages = packages.filter(p => p.group_id === exportGroupId);
-    if (groupPackages.length === 0) {
-      toast.error("Ta grupa nie ma żadnych paczek kontaktów");
-      return;
-    }
-    setExportingGroup(true);
-    try {
-      const ids = new Set(groupPackages.map(p => p.id));
-      exportGroupPackagesToExcel(group.name, groupPackages, packageLeads.filter(l => ids.has(l.package_id)));
-      toast.success(`Wyeksportowano ${groupPackages.length} paczek grupy ${group.name}`);
-    } catch {
-      toast.error("Nie udało się wygenerować pliku");
-    } finally {
-      setExportingGroup(false);
-    }
-  };
 
   const { data: myLeads = [] } = useQuery({
     queryKey: ["my-leads", currentUser?.email],
@@ -324,28 +303,15 @@ export default function ContactPackages() {
             </Button>
           )}
           {canManage && allGroups.length > 0 && (
-            <div className="flex items-center gap-2">
-              <select
-                value={exportGroupId}
-                onChange={e => setExportGroupId(e.target.value)}
-                className="h-9 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-green-200"
-              >
-                <option value="">Wybierz grupę…</option>
-                {allGroups.map(g => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-              <Button
-                variant="outline"
-                onClick={handleExportGroup}
-                disabled={exportingGroup || !exportGroupId}
-                className="gap-2"
-                title="Podsumowanie paczek grupy + wszystkie kontakty z handlowcami"
-              >
-                <FileDown className="w-4 h-4" />
-                {exportingGroup ? "Generowanie..." : "Eksport grupy"}
-              </Button>
-            </div>
+            <Button
+              variant={showGroupExport ? "default" : "outline"}
+              onClick={() => setShowGroupExport(p => !p)}
+              className={`gap-2 ${showGroupExport ? "bg-green-600 hover:bg-green-700 text-white" : ""}`}
+              title="Osobny plik Excel dla każdej grupy"
+            >
+              <FileDown className="w-4 h-4" />
+              Eksport wg grup
+            </Button>
           )}
           {canManage && packages.length >= 2 && (
             <Button
@@ -359,6 +325,15 @@ export default function ContactPackages() {
           )}
         </div>
       </div>
+
+      {showGroupExport && (
+        <GroupPackagesExportPanel
+          groups={allGroups}
+          packages={packages}
+          leads={packageLeads}
+          onClose={() => setShowGroupExport(false)}
+        />
+      )}
 
       {/* Podsumowanie przypisań handlowców */}
       <AdvisorSummary leads={packageLeads} />
