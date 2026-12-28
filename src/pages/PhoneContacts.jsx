@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RefreshCw, Search, Phone, ChevronDown, ChevronUp, User, BarChart2, Bell, Plus, FileText, Archive, ArchiveRestore } from "lucide-react";
+import { RefreshCw, Search, Phone, ChevronDown, ChevronUp, User, BarChart2, Bell, Plus, FileText, Archive, ArchiveRestore, Download } from "lucide-react";
 import AssignmentStats from "@/components/meetings/AssignmentStats";
 import PageHeader from "@/components/shared/PageHeader";
 import DetailsModal from "@/components/shared/DetailsModal";
 import ManualAddModal from "@/components/phone-contacts/ManualAddModal";
 import PhoneContactReportModal from "@/components/phone-contacts/PhoneContactReportModal";
 import ReportStatusBadge from "@/components/phone-contacts/ReportStatusBadge";
+import PhoneContactsExportModal from "@/components/phone-contacts/PhoneContactsExportModal";
 import SoftErrorBoundary from "@/components/shared/SoftErrorBoundary";
 import { motion, AnimatePresence } from "framer-motion";
 import { isValid, startOfDay } from "date-fns";
@@ -58,6 +59,7 @@ function PhoneContacts() {
   const [notifySending, setNotifySending] = useState(false);
   const [archiveTab, setArchiveTab] = useState("active");
   const [reportStatusFilter, setReportStatusFilter] = useState("all");
+  const [exportOpen, setExportOpen] = useState(false);
 
   const reportStatusOptions = [
     { value: "no_report", label: "Brak raportu" },
@@ -793,6 +795,15 @@ function PhoneContacts() {
         </Button>
 
         <Button
+          onClick={() => setExportOpen(true)}
+          variant="outline"
+          className="gap-2 h-11 border-green-300 text-green-700 hover:bg-green-50"
+        >
+          <Download className="w-4 h-4" />
+          Eksport Excel
+        </Button>
+
+        <Button
           onClick={() => setManualAddOpen(true)}
           variant="outline"
           className="gap-2 h-11 border-green-300 text-green-700 hover:bg-green-50"
@@ -939,6 +950,14 @@ function PhoneContacts() {
       )}
 
       <DetailsModal open={detailsModalOpen} onOpenChange={setDetailsModalOpen} data={selectedDetails} />
+
+      <PhoneContactsExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        contacts={visibleContacts}
+        reportByKey={reportByKey}
+        salespeople={availableContactUsers}
+      />
 
       <ManualAddModal
         open={manualAddOpen}
