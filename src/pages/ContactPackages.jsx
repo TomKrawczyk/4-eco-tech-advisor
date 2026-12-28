@@ -244,7 +244,7 @@ export default function ContactPackages() {
         currentUser={currentUser}
         onBack={() => setSelectedPackageId(null)}
         onPackageUpdated={() => qc.invalidateQueries({ queryKey: ["contact-packages"] })}
-        onExportAll={canManage ? handleExportReport : null}
+        onExportAll={isAdmin ? handleExportReport : null}
         exportingAll={exportingReport}
       />
     );
@@ -291,7 +291,7 @@ export default function ContactPackages() {
               Importuj paczkę
             </Button>
           )}
-          {canManage && packages.length > 0 && (
+          {isAdmin && packages.length > 0 && (
             <Button
               variant="outline"
               onClick={handleExportReport}
@@ -302,7 +302,7 @@ export default function ContactPackages() {
               {exportingReport ? "Generowanie..." : "Eksport raportu"}
             </Button>
           )}
-          {canManage && allGroups.length > 0 && (
+          {isAdmin && allGroups.length > 0 && (
             <Button
               variant={showGroupExport ? "default" : "outline"}
               onClick={() => setShowGroupExport(p => !p)}
@@ -326,7 +326,7 @@ export default function ContactPackages() {
         </div>
       </div>
 
-      {showGroupExport && (
+      {isAdmin && showGroupExport && (
         <GroupPackagesExportPanel
           groups={allGroups}
           packages={packages}
