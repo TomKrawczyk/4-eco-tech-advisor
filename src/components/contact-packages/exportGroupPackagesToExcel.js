@@ -24,6 +24,13 @@ const dateOnly = (v) => {
   return d.toLocaleDateString("pl-PL");
 };
 
+const dateTime = (v) => {
+  if (!v) return "";
+  const d = new Date(v);
+  if (isNaN(d)) return "";
+  return `${d.toLocaleDateString("pl-PL")} ${d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}`;
+};
+
 function autoCols(rows) {
   if (!rows.length) return [];
   return Object.keys(rows[0]).map((k) => ({
@@ -35,7 +42,7 @@ function autoCols(rows) {
  * Eksport wszystkich paczek kontaktów jednej grupy:
  * arkusz "Paczki" (podsumowanie) + arkusz "Kontakty" (wszystkie kontakty z handlowcami).
  */
-export default function exportGroupPackagesToExcel(groupName, packages, leads) {
+export default function exportGroupPackagesToExcel(groupName, packages, leads, history = []) {
   const summaryRows = [];
   let sumTotal = 0;
   let sumAssigned = 0;
@@ -89,6 +96,53 @@ export default function exportGroupPackagesToExcel(groupName, packages, leads) {
     "Duplikat": l.is_duplicate === true ? "TAK" : "",
   }));
 
+  // Pełna historia przypisań: każda zmiana handlowca (przypisanie / odpisanie)
+  const leadById = new Map(leads.map((l) => [l.id, l]));
+
+  const entries = history.map((h) => {
+    const lead = leadById.get(h.lead_id) || {};
+    return {
+      ts: new Date(h.assigned_at || 0).getTime(),
+      row: {
+        "Data": dateTime(h.assigned_at),
+        "Akcja": h.action === "unassigned" ? "Odpisanie" : "Przypisanie",
+        "Handlowiec": h.assigned_user_name || h.assigned_user_email || "",
+        "Email handlowca": h.assigned_user_email || "",
+        "Poprzedni handlowiec": h.previous_user_name || h.previous_user_email || "",
+        "Klient": h.client_name || lead.client_name || "",
+        "Telefon": h.client_phone || lead.client_phone || "",
+        "Paczka": h.package_name || packageNameById.get(h.package_id) || "",
+        "Status kontaktu": STATUS_LABELS[lead.status] || lead.status || "",
+        "Wykonał": h.performed_by_name || h.performed_by_email || "",
+      },
+    };
+  });
+
+  // Kontakty bez zapisanego wpisu historii (przypisane przed uruchomieniem rejestru) —
+  // pokazujemy ich bieżące przypisanie z datą, żeby historia nie była pusta.
+  const leadIdsWithHistory = new Set(history.map((h) => h.lead_id));
+  leads
+    .filter((l) => l.assigned_user_email && !leadIdsWithHistory.has(l.id))
+    .forEach((l) => {
+      entries.push({
+        ts: new Date(l.assigned_at || 0).getTime(),
+        row: {
+          "Data": dateTime(l.assigned_at),
+          "Akcja": "Przypisanie (stan bieżący)",
+          "Handlowiec": l.assigned_user_name || l.assigned_user_email || "",
+          "Email handlowca": l.assigned_user_email || "",
+          "Poprzedni handlowiec": "",
+          "Klient": l.client_name || "",
+          "Telefon": l.client_phone || "",
+          "Paczka": packageNameById.get(l.package_id) || "",
+          "Status kontaktu": STATUS_LABELS[l.status] || l.status || "",
+          "Wykonał": "",
+        },
+      });
+    });
+
+  const historyRows = entries.sort((a, b) => b.ts - a.ts).map((e) => e.row);
+
   const wb = XLSX.utils.book_new();
 
   const wsSummary = XLSX.utils.json_to_sheet(summaryRows.length ? summaryRows : [{ "Paczka": "" }]);
@@ -98,6 +152,12 @@ export default function exportGroupPackagesToExcel(groupName, packages, leads) {
   const wsContacts = XLSX.utils.json_to_sheet(contactRows.length ? contactRows : [{ "Paczka": "" }]);
   wsContacts["!cols"] = autoCols(contactRows);
   XLSX.utils.book_append_sheet(wb, wsContacts, "Kontakty");
+
+  const wsHistory = XLSX.utils.json_to_sheet(
+    historyRows.length ? historyRows : [{ "Data": "Brak zapisanej historii zmian przypisań" }]
+  );
+  wsHistory["!cols"] = autoCols(historyRows);
+  XLSX.utils.book_append_sheet(wb, wsHistory, "Historia przypisań");
 
   const safeName = (groupName || "grupa").replace(/[^\p{L}\p{N}]+/gu, "_");
   XLSX.writeFile(wb, `Paczki_${safeName}_${new Date().toISOString().split("T")[0]}.xlsx`);

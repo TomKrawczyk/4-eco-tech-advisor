@@ -255,13 +255,37 @@ export default function PackageDetailView({ pkg, currentUser, onBack, onPackageU
 
   const unassignMutation = useMutation({
     mutationFn: async (leadIds) => {
+      const nowIso = new Date().toISOString();
+      const historyRows = [];
       for (const id of leadIds) {
+        const lead = leads.find(l => l.id === id);
+        if (lead?.assigned_user_email) {
+          historyRows.push({
+            lead_id: id,
+            package_id: pkg.id,
+            package_name: pkg.name || "",
+            group_id: lead.group_id || pkg.group_id || "",
+            client_name: lead.client_name || "",
+            client_phone: lead.client_phone || "",
+            assigned_user_email: "",
+            assigned_user_name: "",
+            previous_user_email: lead.assigned_user_email,
+            previous_user_name: lead.assigned_user_name || lead.assigned_user_email,
+            action: "unassigned",
+            performed_by_email: currentUser.email,
+            performed_by_name: currentUser.displayName || currentUser.full_name || currentUser.email,
+            assigned_at: nowIso,
+          });
+        }
         await base44.entities.ContactLead.update(id, {
           assigned_user_email: "",
           assigned_user_name: "",
           assigned_at: "",
           status: "unassigned",
         });
+      }
+      if (historyRows.length > 0) {
+        await base44.entities.ContactAssignmentHistory.bulkCreate(historyRows);
       }
       await recalcAssignedCount();
     },

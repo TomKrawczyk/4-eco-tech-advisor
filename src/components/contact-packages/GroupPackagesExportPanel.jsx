@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FileDown, X, Users } from "lucide-react";
 import { toast } from "sonner";
+import { base44 } from "@/api/base44Client";
 import exportGroupPackagesToExcel from "@/components/contact-packages/exportGroupPackagesToExcel";
 
 /**
@@ -29,14 +30,22 @@ export default function GroupPackagesExportPanel({ groups, packages, leads, onCl
       .sort((a, b) => b.contacts - a.contacts || (a.group.name || "").localeCompare(b.group.name || "", "pl"));
   }, [groups, packages, leads]);
 
-  const handleDownload = (row) => {
+  const handleDownload = async (row) => {
     if (row.packages.length === 0) {
       toast.error(`Grupa ${row.group.name} nie ma żadnych paczek kontaktów`);
       return;
     }
     setDownloadingId(row.group.id);
     try {
-      exportGroupPackagesToExcel(row.group.name, row.packages, row.leads);
+      // Pełna historia przypisań wszystkich paczek tej grupy
+      const ids = row.packages.map((p) => p.id);
+      let history = [];
+      try {
+        history = await base44.entities.ContactAssignmentHistory.filter({ package_id: { $in: ids } });
+      } catch {
+        history = [];
+      }
+      exportGroupPackagesToExcel(row.group.name, row.packages, row.leads, history);
       toast.success(`Wyeksportowano ${row.packages.length} paczek grupy ${row.group.name}`);
     } catch {
       toast.error("Nie udało się wygenerować pliku");

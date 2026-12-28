@@ -110,6 +110,15 @@ export default async function(req) {
     }
 
     const nowIso = new Date().toISOString();
+
+    // Zapamiętaj poprzednie przypisania — potrzebne do pełnej historii zmian
+    let leadsBefore = [];
+    try {
+      leadsBefore = await svc.ContactLead.filter({ id: { $in: leadIds } });
+    } catch (_) {
+      leadsBefore = [];
+    }
+
     const updates = leadIds.map((id) => ({
       id,
       assigned_user_email: userEmail,
@@ -120,6 +129,33 @@ export default async function(req) {
 
     for (let i = 0; i < updates.length; i += 500) {
       await svc.ContactLead.bulkUpdate(updates.slice(i, i + 500));
+    }
+
+    // Zapisz historię przypisań (pełna historia zmian handlowca dla każdego kontaktu)
+    try {
+      const historyRows = leadsBefore
+        .filter((lead) => (lead.assigned_user_email || '') !== userEmail)
+        .map((lead) => ({
+          lead_id: lead.id,
+          package_id: lead.package_id || packageId,
+          package_name: pkg.name || '',
+          group_id: lead.group_id || packageGroupId || '',
+          client_name: lead.client_name || '',
+          client_phone: lead.client_phone || '',
+          assigned_user_email: userEmail,
+          assigned_user_name: userName || userEmail,
+          previous_user_email: lead.assigned_user_email || '',
+          previous_user_name: lead.assigned_user_name || '',
+          action: 'assigned',
+          performed_by_email: user.email,
+          performed_by_name: user.full_name || user.email,
+          assigned_at: nowIso,
+        }));
+      for (let i = 0; i < historyRows.length; i += 500) {
+        await svc.ContactAssignmentHistory.bulkCreate(historyRows.slice(i, i + 500));
+      }
+    } catch (_) {
+      // Historia jest zapisem pomocniczym — nie blokuje przypisania kontaktów
     }
 
     // Przekaż historię notatek nowemu handlowcowi, aby widział notatki poprzednika.

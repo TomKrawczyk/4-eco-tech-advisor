@@ -1,0 +1,138 @@
+{
+  "name": "ContactAssignmentHistory",
+  "type": "object",
+  "properties": {
+    "lead_id": {
+      "type": "string",
+      "description": "ID kontaktu (ContactLead), kt\u00f3rego dotyczy wpis"
+    },
+    "package_id": {
+      "type": "string",
+      "description": "ID paczki kontakt\u00f3w"
+    },
+    "package_name": {
+      "type": "string",
+      "description": "Nazwa paczki (cache)"
+    },
+    "group_id": {
+      "type": "string",
+      "description": "ID grupy (cache)"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Imi\u0119 i nazwisko klienta (cache)"
+    },
+    "client_phone": {
+      "type": "string",
+      "description": "Telefon klienta (cache)"
+    },
+    "assigned_user_email": {
+      "type": "string",
+      "description": "Email handlowca, kt\u00f3remu przypisano kontakt (puste przy odpisaniu)"
+    },
+    "assigned_user_name": {
+      "type": "string",
+      "description": "Imi\u0119 handlowca, kt\u00f3remu przypisano kontakt (cache)"
+    },
+    "previous_user_email": {
+      "type": "string",
+      "description": "Email poprzedniego handlowca (je\u015bli kontakt by\u0142 ju\u017c przypisany)"
+    },
+    "previous_user_name": {
+      "type": "string",
+      "description": "Imi\u0119 poprzedniego handlowca (cache)"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "assigned",
+        "unassigned"
+      ],
+      "default": "assigned",
+      "description": "Typ zdarzenia: przypisanie lub odpisanie kontaktu"
+    },
+    "performed_by_email": {
+      "type": "string",
+      "description": "Email osoby, kt\u00f3ra wykona\u0142a zmian\u0119"
+    },
+    "performed_by_name": {
+      "type": "string",
+      "description": "Imi\u0119 osoby, kt\u00f3ra wykona\u0142a zmian\u0119 (cache)"
+    },
+    "assigned_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data i godzina zdarzenia"
+    }
+  },
+  "required": [
+    "lead_id",
+    "action"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "group_leader"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_leader"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "structure_director"
+          }
+        },
+        {
+          "data.assigned_user_email": "{{user.email}}"
+        },
+        {
+          "data.previous_user_email": "{{user.email}}"
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "group_leader"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "team_leader"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "structure_director"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
