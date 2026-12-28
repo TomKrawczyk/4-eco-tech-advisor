@@ -18,6 +18,7 @@ import SoftErrorBoundary from "@/components/shared/SoftErrorBoundary";
 import { motion, AnimatePresence } from "framer-motion";
 import { isValid, startOfDay } from "date-fns";
 import { isOlderThanDays } from "@/lib/oldRecordVisibility";
+import { fetchAllEntityRecords } from "@/lib/fetchAllEntityRecords";
 
 function parseDateStr(str) {
   if (!str) return null;
@@ -119,10 +120,15 @@ function PhoneContacts() {
 
   const { data: phoneContactsFromDB = [], refetch: refetchDB } = useQuery({
     queryKey: ["phoneContactsDB", isLeaderOrAdmin, currentUser?.email],
-    // Doradca pobiera tylko swoje kontakty — pełna lista tylko dla liderów/adminów
-    queryFn: () => isLeaderOrAdmin
-      ? base44.entities.PhoneContact.list()
-      : base44.entities.PhoneContact.filter({ assigned_user_email: currentUser.email }),
+    // Doradca pobiera tylko swoje kontakty — pełna lista tylko dla liderów/adminów.
+    // Stronicowanie kursorowe: bez tego SDK zwraca maksymalnie 5000 rekordów
+    // i starsze kontakty (spoza pierwszej strony) nie są doładowywane.
+    queryFn: () => fetchAllEntityRecords(
+      base44.entities.PhoneContact,
+      "-created_date",
+      500,
+      isLeaderOrAdmin ? {} : { assigned_user_email: currentUser.email }
+    ),
     enabled: accessChecked && !!currentUser,
     // Doradca: realtime (natychmiast) + odświeżanie co 8 s jako backup,
     // żeby przypisane kontakty pojawiały się dynamicznie bez ręcznego reloadu.
@@ -202,10 +208,19 @@ function PhoneContacts() {
   }, [currentUser, allAllowedUsers]);
 
   // Scal rawContacts z danymi z bazy + dołącz ręcznie dodane
+  // Mapa contact_key → rekord z bazy (jedno przejście zamiast szukania w pętli)
+  const dbByKey = useMemo(() => {
+    const map = new Map();
+    phoneContactsFromDB.forEach(db => {
+      if (db.contact_key) map.set(db.contact_key, db);
+    });
+    return map;
+  }, [phoneContactsFromDB]);
+
   const contacts = useMemo(() => {
     if (!isLeaderOrAdmin) return [];
     const merged = rawContacts.map(c => {
-      const dbRecord = phoneContactsFromDB.find(db => db.contact_key === c.contact_key);
+      const dbRecord = dbByKey.get(c.contact_key);
       if (dbRecord) {
         return {
           ...c,
@@ -234,7 +249,7 @@ function PhoneContacts() {
       }
     });
     return merged;
-  }, [rawContacts, phoneContactsFromDB, manualContacts, isLeaderOrAdmin]);
+  }, [rawContacts, phoneContactsFromDB, dbByKey, manualContacts, isLeaderOrAdmin]);
 
   const upsertContact = async (contact, patch) => {
     const contactDetails = {
